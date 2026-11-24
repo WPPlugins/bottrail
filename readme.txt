@@ -4,7 +4,7 @@ Tags: ai, chatgpt, gptbot, llms.txt, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.8.0
+Stable tag: 2.8.1
 Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -43,7 +43,7 @@ Optionally, add your email to keep your AIORank details for the site and get tip
 This plugin connects to AIORank (https://www.aiorank.io), a service that measures how AI assistants talk about websites. It sends data only in these cases:
 
 * **When you enter your email** — to https://www.aiorank.io/api/wp/lead: the email, your name if given, the site's address and name, its timezone and language setting, the plugin and WordPress versions, and whether you ticked the box for tips and offers.
-* **When you click Connect** — your browser opens https://www.aiorank.io/connect/wordpress (with the site's address and name); after you sign in there, the plugin sends the one-time code it receives back to https://www.aiorank.io/api/wp/exchange to get its connection key.
+* **When you click Connect** — your browser opens https://www.aiorank.io/connect/wordpress (with the site's address and name, and which BotTrail button you clicked); after you sign in there, the plugin sends the one-time code it receives back to https://www.aiorank.io/api/wp/exchange to get its connection key.
 * **While connected** — the plugin reads your results from https://www.aiorank.io/api/wp/summary (at most every few hours, and when you open the BotTrail page).
 * **IndexNow, only if you turn on Instant indexing** — when you publish or update a post, page or product, its address (and the site's IndexNow key) is sent to https://api.indexnow.org/indexnow, which shares it with Microsoft Bing and the other search engines that take part in IndexNow. The key file is served by your site at /<key>.txt. Nothing else is sent. IndexNow terms (with its privacy section): https://www.indexnow.org/terms
 * **While connected on an AIORank plan with AI crawler tracking** — requests from AI crawlers (user agent, page path, status code and the crawler's IP address, to verify it) and visits that came from AI answers (page path and the AI site that referred them — never the visitor's IP address) are sent to https://www.aiorank.io/api/agent-logs/ingest. No other traffic is sent.
@@ -84,6 +84,9 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.8.1 =
+* The Connect links now say which button was clicked, so AIORank can tell which part of the plugin people find useful. Nothing else is sent.
 
 = 2.8.0 =
 * Get started: a short list of what to do on day one, ticked off as you go, and when each number usually shows up.

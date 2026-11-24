@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIORANK_AIC_VERSION', '2.8.0' );
+define( 'AIORANK_AIC_VERSION', '2.8.1' );
 // AI agent pattern version 2026-10-06.
 define( 'AIORANK_AIC_AGENTS', '~gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|claude-user|perplexitybot|perplexity-user|google-cloudvertexbot|applebot|meta-externalagent|meta-webindexer|meta-externalfetcher|ccbot|bytespider|amazonbot|amzn-searchbot|amzn-user|duckassistbot|mistralai-user|mistralai-index|mistralai-training|aiorank-test~i' );
 define( 'AIORANK_AIC_REFERRERS', '~^https?:\/\/([a-z0-9-]+\.)*(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai)(\/|:|$)~i' );
@@ -1652,8 +1652,9 @@ function aiorank_aic_ix_save() {
 function aiorank_aic_admin_url() {
 	return admin_url( 'admin.php?page=' . AIORANK_AIC_PAGE );
 }
-function aiorank_aic_connect_url() {
+function aiorank_aic_connect_url( $where = 'plugin' ) {
 	// One state per hour, so every Connect link on the page works.
+	// utm_* say which button was clicked (AIORank's sign-up source report).
 	$state = get_transient( 'aiorank_aic_state' );
 	if ( ! $state ) {
 		$state = wp_generate_password( 24, false );
@@ -1661,10 +1662,13 @@ function aiorank_aic_connect_url() {
 	}
 	return add_query_arg(
 		array(
-			'site'   => rawurlencode( home_url() ),
-			'return' => rawurlencode( aiorank_aic_admin_url() ),
-			'state'  => $state,
-			'name'   => rawurlencode( wp_strip_all_tags( get_bloginfo( 'name' ) ) ),
+			'site'         => rawurlencode( home_url() ),
+			'return'       => rawurlencode( aiorank_aic_admin_url() ),
+			'state'        => $state,
+			'name'         => rawurlencode( wp_strip_all_tags( get_bloginfo( 'name' ) ) ),
+			'utm_source'   => 'bottrail',
+			'utm_medium'   => 'plugin',
+			'utm_campaign' => sanitize_key( $where ),
 		),
 		AIORANK_AIC_BASE . '/connect/wordpress'
 	);
@@ -2907,7 +2911,7 @@ function aiorank_aic_ready_card( $readiness, $connected ) {
 				</ul>
 			</div>
 			<?php if ( ! $connected ) : ?>
-				<p class="aior-fine">This is whether AI <i>can</i> read and quote your site. Whether ChatGPT and the others actually recommend you is the next question — <a href="<?php echo esc_url( aiorank_aic_connect_url() ); ?>">check it free with AIORank</a>.</p>
+				<p class="aior-fine">This is whether AI <i>can</i> read and quote your site. Whether ChatGPT and the others actually recommend you is the next question — <a href="<?php echo esc_url( aiorank_aic_connect_url( 'readiness' ) ); ?>">check it free with AIORank</a>.</p>
 			<?php endif; ?>
 		</div>
 	</div>
@@ -3037,7 +3041,7 @@ function aiorank_aic_page() {
 					<a class="aior-btn" href="<?php echo esc_url( add_query_arg( 'refresh', 1, aiorank_aic_admin_url() ) ); ?>">Refresh</a>
 					<a class="aior-btn gold" href="<?php echo esc_url( $summary['links']['dashboard'] ); ?>" target="_blank" rel="noopener">Open AIORank ↗</a>
 				<?php else : ?>
-					<a class="aior-btn gold" href="<?php echo esc_url( aiorank_aic_connect_url() ); ?>">Connect free account →</a>
+					<a class="aior-btn gold" href="<?php echo esc_url( aiorank_aic_connect_url( 'header' ) ); ?>">Connect free account →</a>
 				<?php endif; ?>
 			</div>
 		</div>
@@ -3125,7 +3129,7 @@ function aiorank_aic_page() {
 						<li>A to-do list of fixes, ranked by impact</li>
 					</ul>
 					<div class="aior-row" style="margin-top:0">
-						<a class="aior-btn gold" href="<?php echo esc_url( aiorank_aic_connect_url() ); ?>">Check with a free AIORank account →</a>
+						<a class="aior-btn gold" href="<?php echo esc_url( aiorank_aic_connect_url( 'connect-card' ) ); ?>">Check with a free AIORank account →</a>
 						<span class="aior-fine" style="margin:0">Free plan · no credit card · nothing is sent to AIORank until you connect.</span>
 					</div>
 				</div>
@@ -3930,7 +3934,7 @@ function aiorank_aic_widget() {
 	}
 	echo '</div>';
 	if ( ! $l && '' === aiorank_aic_opt( 'token' ) ) {
-		echo '<p style="margin:0 0 8px">Is ChatGPT recommending you? <a href="' . esc_url( aiorank_aic_connect_url() ) . '">Check free →</a></p>';
+		echo '<p style="margin:0 0 8px">Is ChatGPT recommending you? <a href="' . esc_url( aiorank_aic_connect_url( 'dashboard-widget' ) ) . '">Check free →</a></p>';
 	}
 	echo '<div class="lnk"><a href="' . esc_url( aiorank_aic_admin_url() ) . '">Open BotTrail</a>';
 	if ( $l ) {
