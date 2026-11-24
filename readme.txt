@@ -4,7 +4,8 @@ Tags: ai, chatgpt, gptbot, llms.txt, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.5.1
+Stable tag: 2.7.0
+Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +24,10 @@ AI assistants like ChatGPT, Gemini and Perplexity now answer the questions your 
 * **AI visitors.** Counts requests from AI crawlers (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, ChatGPT-User, Google-CloudVertexBot, Applebot and more — list version 2026-10-06) and visits that arrive from AI answers, by crawler, by page and by month, for 12 months — kept in your own WordPress database.
 * **AI crawler access.** Reads your robots.txt and shows which AI crawlers are blocked, and the exact line that blocks them. One click allows the ones you choose (WordPress admin stays off-limits; undo any time). Warns when "Discourage search engines" is on.
 * **Blocked-crawler alerts.** Checks your robots.txt daily and warns you — in WordPress, and by email if you want — when a security or SEO plugin or a site change starts blocking an AI crawler.
-* **AI check in the editor.** A panel in the block editor checks each post for what helps AI assistants quote it (a direct answer up top, question headings, lists, FAQ, sources, image descriptions) and shows how often AI crawlers read it.
+* **AI score for every post.** Type the question buyers ask ChatGPT about a post and get a score out of 100 in the editor, with what to fix: a direct answer up top, the question in the title, a subheading and the URL, question headings, lists, FAQ, sources, image descriptions. An "AI score" column in the Posts, Pages and Products lists shows which pages need work. Works next to Yoast, Rank Math and other SEO plugins.
+* **FAQ block with FAQ schema.** Questions with short answers — the format AI answers quote most — plus FAQPage structured data. Leaves the schema to your SEO plugin's FAQ block if the page has one.
+* **Broken pages AI asks for.** Lists the addresses AI crawlers and visitors from AI answers request that don't exist — old URLs, or ones an AI assistant made up — with a one-click 301 redirect to the page that answers them.
+* **Instant indexing (IndexNow).** Optional: new and updated pages are sent to Bing — whose index ChatGPT search and Copilot answer from — and the other IndexNow engines within minutes.
 * **llms.txt.** Builds an llms.txt from your pages and posts, lets you edit it, and can serve it at /llms.txt.
 * **Dashboard widget** with this week's AI crawler visits, your AI readiness, and revenue from AI.
 
@@ -41,7 +45,10 @@ This plugin connects to AIORank (https://www.aiorank.io), a service that measure
 * **When you enter your email** — to https://www.aiorank.io/api/wp/lead: the email, your name if given, the site's address and name, its timezone and language setting, the plugin and WordPress versions, and whether you ticked the box for tips and offers.
 * **When you click Connect** — your browser opens https://www.aiorank.io/connect/wordpress (with the site's address and name); after you sign in there, the plugin sends the one-time code it receives back to https://www.aiorank.io/api/wp/exchange to get its connection key.
 * **While connected** — the plugin reads your results from https://www.aiorank.io/api/wp/summary (at most every few hours, and when you open the BotTrail page).
+* **IndexNow, only if you turn on Instant indexing** — when you publish or update a post, page or product, its address (and the site's IndexNow key) is sent to https://api.indexnow.org/indexnow, which shares it with Microsoft Bing and the other search engines that take part in IndexNow. The key file is served by your site at /<key>.txt. Nothing else is sent. IndexNow terms (with its privacy section): https://www.indexnow.org/terms
 * **While connected on an AIORank plan with AI crawler tracking** — requests from AI crawlers (user agent, page path, status code and the crawler's IP address, to verify it) and visits that came from AI answers (page path and the AI site that referred them — never the visitor's IP address) are sent to https://www.aiorank.io/api/agent-logs/ingest. No other traffic is sent.
+
+The optional weekly email and the robots.txt alert are sent by your own site (wp_mail) to the site's admin email — nothing is sent to AIORank for them. The "Buy us a coffee" link opens https://www.aiorank.io/tip, which forwards to a payment page; nothing is sent unless you click it.
 
 The robots.txt check reads your own site's robots.txt. AIORank Terms of Service: https://www.aiorank.io/terms — Privacy Policy: https://www.aiorank.io/privacy-policy
 
@@ -77,6 +84,17 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.7.0 =
+* AI score for every post: type the question buyers ask AI, get a 0–100 score with fixes in the editor, and an "AI score" column in the Posts, Pages and Products lists.
+* FAQ block (AI-ready) with FAQPage structured data.
+* Broken pages AI asks for: addresses AI crawlers and AI-answer visitors hit that don't exist, with one-click 301 redirects.
+* Instant indexing with IndexNow (optional): new and updated pages reach Bing — used by ChatGPT search and Copilot — within minutes.
+
+= 2.6.0 =
+* Weekly email (optional, off until you tick it): which AI crawlers read your site in the last 7 days, visits from AI answers, and any crawler still blocked. Sent by your own site.
+* A one-time, dismissible note asking for a review — only after BotTrail has done something for you (unblocked an AI crawler, or counted real AI crawler visits).
+* "Buy us a coffee" link, for anyone who wants to support the plugin.
 
 = 2.5.1 =
 * Code clean-up for the WordPress.org review (Plugin Check): output escaping and database table names. No change in features.
