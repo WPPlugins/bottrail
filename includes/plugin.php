@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIORANK_AIC_VERSION', '2.7.0' );
+define( 'AIORANK_AIC_VERSION', '2.8.0' );
 // AI agent pattern version 2026-10-06.
 define( 'AIORANK_AIC_AGENTS', '~gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|claude-user|perplexitybot|perplexity-user|google-cloudvertexbot|applebot|meta-externalagent|meta-webindexer|meta-externalfetcher|ccbot|bytespider|amazonbot|amzn-searchbot|amzn-user|duckassistbot|mistralai-user|mistralai-index|mistralai-training|aiorank-test~i' );
 define( 'AIORANK_AIC_REFERRERS', '~^https?:\/\/([a-z0-9-]+\.)*(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai)(\/|:|$)~i' );
@@ -638,14 +638,18 @@ function aiorank_aic_watch_notice() {
 // Weekly email: opt-in (off until ticked), sent by this site's own wp_mail to
 // the admin email about once a week, from the counts already kept here —
 // nothing is sent to AIORank. Review ask: shown on this plugin's own screen
-// only, and only after a "win" (an AI crawler unblocked here, or 14+ days with
-// 50+ AI crawler visits in 30 days). "Maybe later" waits 30 days, "Don't ask
-// again" ends it. One option holds all of it (removed on uninstall).
+// only, after a "win" (an AI crawler unblocked here, 14+ days with 50+ AI
+// crawler visits in 30 days) or once the first two Get started steps (AI
+// crawlers allowed, llms.txt on) are done (2.8.0).
+// Each ask stays up for a day, then waits 2 days; "Maybe later" waits 2 days;
+// at most AIORANK_AIC_MAX_ASKS asks, and "Don't ask again" ends it. One option
+// holds all of it (removed on uninstall).
 define( 'AIORANK_AIC_REVIEW_URL', 'https://wordpress.org/support/plugin/bottrail/reviews/#new-post' );
+define( 'AIORANK_AIC_MAX_ASKS', 6 );
 define( 'AIORANK_AIC_ASK_REVIEW', true );
 function aiorank_aic_engage_get() {
 	$e = get_option( 'aiorank_aic_engage', array() );
-	return array_merge( array( 'installed' => 0, 'digest' => 0, 'digest_sent' => 0, 'win' => '', 'win_n' => 0, 'review' => '', 'snooze' => 0 ), is_array( $e ) ? $e : array() );
+	return array_merge( array( 'installed' => 0, 'digest' => 0, 'digest_sent' => 0, 'win' => '', 'win_n' => 0, 'review' => '', 'snooze' => 0, 'asks' => 0, 'ask_at' => 0, 'guide_hidden' => 0, 'cache_ok' => 0 ), is_array( $e ) ? $e : array() );
 }
 function aiorank_aic_engage_set( $e ) {
 	update_option( 'aiorank_aic_engage', $e, false );
@@ -765,7 +769,8 @@ function aiorank_aic_review() {
 	if ( 'never' === $choice ) {
 		$e['review'] = 'never';
 	} else {
-		$e['snooze'] = time() + 30 * DAY_IN_SECONDS;
+		$e['snooze'] = time() + 2 * DAY_IN_SECONDS;
+		$e['ask_at'] = 0;
 	}
 	aiorank_aic_engage_set( $e );
 	wp_safe_redirect( aiorank_aic_admin_url() );
@@ -775,15 +780,28 @@ function aiorank_aic_tip_url() {
 	return AIORANK_AIC_BASE . '/tip?from=bottrail';
 }
 // The review card, on this plugin's screen only.
-function aiorank_aic_review_card() {
+function aiorank_aic_review_card( $done = 0, $all = 0, $first_two = false ) {
 	if ( ! AIORANK_AIC_ASK_REVIEW ) {
 		return;
 	}
 	$e = aiorank_aic_engage_get();
-	if ( '' === $e['win'] || '' !== $e['review'] || time() < (int) $e['snooze'] ) {
+	if ( '' !== $e['review'] || ( '' === $e['win'] && ! $first_two ) || time() < (int) $e['snooze'] ) {
 		return;
 	}
-	if ( 'unblocked' === $e['win'] ) {
+	$since = time() - (int) $e['ask_at'];
+	if ( ! $e['ask_at'] || $since >= DAY_IN_SECONDS ) {
+		// No ask showing: start a new one, at most every 2 days.
+		if ( (int) $e['asks'] >= AIORANK_AIC_MAX_ASKS || ( $e['ask_at'] && $since < 2 * DAY_IN_SECONDS ) ) {
+			return;
+		}
+		$e['asks']   = (int) $e['asks'] + 1;
+		$e['ask_at'] = time();
+		aiorank_aic_engage_set( $e );
+	}
+	if ( '' === $e['win'] ) {
+		/* translators: 1: steps done, 2: all steps */
+		$title = sprintf( 'Nice work: %1$d of %2$d Get started steps done.', $done, $all );
+	} elseif ( 'unblocked' === $e['win'] ) {
 		$title = 'AI crawlers can read your site again.';
 	} elseif ( 'ai_visits' === $e['win'] ) {
 		/* translators: %s: number of visits */
@@ -813,6 +831,279 @@ function aiorank_aic_review_card() {
 				<button type="submit" name="choice" value="later" class="aior-link">Maybe later</button>
 				<button type="submit" name="choice" value="never" class="aior-link">Don't ask again</button>
 			</form>
+		</div>
+	</div>
+	<?php
+}
+
+// ---- First days: Get started (2.8.0) ---------------------------------------------
+// A new install has little to count yet, so the screen opens with what to do
+// now (steps ticked off from the site's own settings) and when each number
+// usually shows. Shown for the first 14 days, or until every step is done;
+// "Hide" ends it. The times are typical, never promised.
+define( 'AIORANK_AIC_GUIDE_DAYS', 14 );
+add_action( 'admin_post_aiorank_aic_guide', 'aiorank_aic_guide_save' );
+function aiorank_aic_guide_save() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Not allowed' );
+	}
+	check_admin_referer( 'aiorank_aic_guide' );
+	$e  = aiorank_aic_engage_get();
+	$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
+	if ( 'hide' === $do ) {
+		$e['guide_hidden'] = 1;
+	} elseif ( 'cache' === $do ) {
+		$e['cache_ok'] = 1;
+	}
+	aiorank_aic_engage_set( $e );
+	wp_safe_redirect( aiorank_aic_admin_url() . ( 'cache' === $do ? '#aior-start' : '' ) );
+	exit;
+}
+
+// A page cache answers from saved copies, so PHP never runs and AI crawler
+// visits aren't counted. → null, or array( name, where, excluded ) — excluded
+// when its do-not-cache user agents (where they can be read) list GPTBot.
+function aiorank_aic_page_cache() {
+	$list = '';
+	if ( defined( 'LSCWP_V' ) ) {
+		$name  = 'LiteSpeed Cache';
+		$where = 'LiteSpeed Cache → Cache → Excludes → Do Not Cache User Agents';
+		$list  = wp_json_encode( get_option( 'litespeed.conf.cache-exc_useragents', '' ) );
+	} elseif ( defined( 'WP_ROCKET_VERSION' ) ) {
+		$name  = 'WP Rocket';
+		$where = 'Settings → WP Rocket → Advanced Rules → Never Send Cache Pages For These User Agents';
+		$r     = get_option( 'wp_rocket_settings', array() );
+		$list  = wp_json_encode( is_array( $r ) && isset( $r['cache_reject_ua'] ) ? $r['cache_reject_ua'] : '' );
+	} elseif ( defined( 'W3TC' ) ) {
+		$name  = 'W3 Total Cache';
+		$where = 'Performance → Page Cache → Advanced → Rejected user agents';
+	} elseif ( defined( 'WPCACHEHOME' ) ) {
+		$name  = 'WP Super Cache';
+		$where = 'Settings → WP Super Cache → Advanced → Rejected User Agents';
+		$list  = wp_json_encode( isset( $GLOBALS['cache_rejected_user_agent'] ) ? $GLOBALS['cache_rejected_user_agent'] : '' );
+	} elseif ( defined( 'WP_CACHE' ) && WP_CACHE ) {
+		$name  = 'Your page cache';
+		$where = "your caching plugin's or host's cache settings (look for user agents not to cache)";
+	} else {
+		return null;
+	}
+	return array(
+		'name'     => $name,
+		'where'    => $where,
+		'excluded' => false !== stripos( (string) $list, 'gptbot' ),
+	);
+}
+function aiorank_aic_cache_agents() {
+	$out = array();
+	foreach ( aiorank_aic_bots() as $b ) {
+		$out[] = $b[0];
+	}
+	return $out;
+}
+
+// The Get started steps, in order; each is done from the site's own state.
+function aiorank_aic_steps( $robots, $blocked, $ready ) {
+	$e      = aiorank_aic_engage_get();
+	$hidden = '0' === (string) get_option( 'blog_public' );
+	$open   = $robots['ok'] && ! $blocked && ! $hidden;
+	if ( $open ) {
+		$text = 'Every AI crawler is allowed by your robots.txt.';
+	} elseif ( $hidden ) {
+		$text = 'WordPress is set to discourage search engines, which turns AI crawlers away too.';
+	} elseif ( $robots['ok'] ) {
+		/* translators: %d: number of blocked crawlers */
+		$text = sprintf( '%d AI crawlers are blocked by your robots.txt. Unblock them in one click.', count( $blocked ) );
+	} else {
+		$text = "Your robots.txt couldn't be read. Check it under Crawler access.";
+	}
+	$steps   = array();
+	$steps[] = array(
+		'done'  => $open,
+		'title' => 'Let AI crawlers read your site',
+		'text'  => $text,
+		'href'  => $hidden ? admin_url( 'options-reading.php' ) : '#robots',
+		'btn'   => $hidden ? 'Reading settings' : 'Crawler access',
+	);
+	$llms    = (bool) aiorank_aic_opt( 'llms_on' );
+	$steps[] = array(
+		'done'  => $llms,
+		'title' => 'Turn on llms.txt',
+		'text'  => $llms ? 'Your llms.txt is live at ' . home_url( '/llms.txt' ) . '.' : 'A short guide to your site that AI assistants can read, built from your pages in one click.',
+		'href'  => '#llms',
+		'btn'   => 'Set up llms.txt',
+	);
+	$cache = aiorank_aic_page_cache();
+	if ( $cache ) {
+		$ok      = $cache['excluded'] || ! empty( $e['cache_ok'] );
+		$steps[] = array(
+			'done'  => $ok,
+			'title' => 'Let BotTrail count AI crawlers',
+			'text'  => $ok ? $cache['name'] . ' sends AI crawlers your live pages, so their visits are counted.' : $cache['name'] . " serves saved copies of your pages, and visits to a saved copy aren't seen, so AI crawler counts can stay at 0. Tell it not to cache pages for AI crawlers:",
+			'cache' => $ok ? null : $cache,
+			'href'  => '',
+			'btn'   => '',
+		);
+	}
+	$other   = aiorank_aic_ix_other();
+	$ix_on   = aiorank_aic_ix_get()['on'] || '' !== $other;
+	$steps[] = array(
+		'done'  => $ix_on,
+		'title' => 'Turn on instant indexing',
+		'text'  => $ix_on ? ( '' !== $other ? $other . ' already sends new pages to Bing.' : 'New and updated pages go to Bing within minutes.' ) : 'Send new and updated pages to Bing, whose index ChatGPT search answers from, within minutes.',
+		'href'  => '#aior-indexnow',
+		'btn'   => 'Instant indexing',
+	);
+	if ( $ready['rows'] ) {
+		$top = $ready['rows'];
+		usort(
+			$top,
+			function ( $a, $b ) {
+				$x = ( isset( $a['reads'] ) ? $a['reads'] : 0 ) + ( isset( $a['ai'] ) ? $a['ai'] : 0 );
+				$y = ( isset( $b['reads'] ) ? $b['reads'] : 0 ) + ( isset( $b['ai'] ) ? $b['ai'] : 0 );
+				return $y - $x;
+			}
+		);
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- at most 20 ids, on this plugin's screen only.
+		$with_q = get_posts( array( 'post_type' => array( 'post', 'page', 'product' ), 'post_status' => 'publish', 'numberposts' => 20, 'fields' => 'ids', 'no_found_rows' => true, 'meta_key' => AIORANK_AIC_Q_META ) );
+		$with_q = array_values(
+			array_filter(
+				array_map( 'intval', $with_q ),
+				function ( $id ) {
+					return '' !== trim( (string) get_post_meta( $id, AIORANK_AIC_Q_META, true ) );
+				}
+			)
+		);
+		$need   = min( 3, count( $top ) );
+		$q_next = 0;
+		$faq    = false;
+		$f_next = 0;
+		foreach ( $top as $r ) {
+			if ( ! $q_next && ! in_array( (int) $r['id'], $with_q, true ) ) {
+				$q_next = (int) $r['id'];
+			}
+			if ( ! in_array( 'FAQ', $r['miss'], true ) ) {
+				$faq = true;
+			} elseif ( ! $f_next ) {
+				$f_next = (int) $r['id'];
+			}
+		}
+		$q_done  = count( $with_q ) >= $need;
+		$steps[] = array(
+			'done'  => $q_done,
+			'title' => 'Add the buyer question to your main posts',
+			/* translators: 1: posts done, 2: posts to do */
+			'text'  => sprintf( 'Open a post, type the question buyers ask ChatGPT in the BotTrail panel, and see its AI score with what to fix. %1$d of %2$d done.', min( count( $with_q ), $need ), $need ),
+			'href'  => $q_next ? (string) get_edit_post_link( $q_next, 'raw' ) : '',
+			'btn'   => 'Open your most-read post',
+		);
+		$steps[] = array(
+			'done'  => $faq,
+			'title' => 'Add an FAQ to one page',
+			'text'  => $faq ? 'At least one page has an FAQ, the format AI answers quote most.' : 'Questions with short answers are the format AI answers quote most. In the editor, add the "FAQ (AI-ready)" block.',
+			'href'  => $f_next ? (string) get_edit_post_link( $f_next, 'raw' ) : '',
+			'btn'   => 'Open your most-read page',
+		);
+	}
+	return $steps;
+}
+
+function aiorank_aic_guide_card( $steps, $local, $visits, $woo ) {
+	$e = aiorank_aic_engage_get();
+	if ( ! empty( $e['guide_hidden'] ) ) {
+		return;
+	}
+	$since = $e['installed'] ? (int) $e['installed'] : time();
+	$day   = max( 1, (int) floor( ( time() - $since ) / DAY_IN_SECONDS ) + 1 );
+	$done  = count( array_filter( array_column( $steps, 'done' ) ) );
+	$all   = count( $steps );
+	if ( $done >= $all && $day > AIORANK_AIC_GUIDE_DAYS ) {
+		return;
+	}
+	$people = $visits && $visits['visits'];
+	$ai     = ( $visits && $visits['ai'] ) || $local['refs'];
+	$when   = array(
+		array( true, 'Now', 'AI readiness score and a score for every page' ),
+		array( true, 'Now', 'Which AI crawlers your robots.txt lets in' ),
+	);
+	if ( null !== $woo ) {
+		$when[] = array( true, 'Now', 'Orders that came from AI answers, from your existing WooCommerce orders' );
+	}
+	$when[] = $local['since'] ? array( true, 'Since ' . date_i18n( 'M j', strtotime( $local['since'] ) ), 'AI crawler visits' ) : array( false, 'Usually a few days to a week, sooner on busy sites', 'First AI crawler visits' );
+	$when[] = array( (bool) $people, $people ? 'Counting' : 'As people open your pages', 'What share of your visits come from AI' );
+	$when[] = array( (bool) $ai, $ai ? 'Seen' : 'Weeks, and only once AI answers link to you', 'Visitors sent by ChatGPT, Perplexity and other AI answers' );
+	if ( ! empty( $e['digest'] ) ) {
+		$when[] = array( ! empty( $e['digest_sent'] ), ! empty( $e['digest_sent'] ) ? 'Sent' : 'Within a week', 'Your weekly email' );
+	}
+	$when[] = array( $day >= AIORANK_AIC_GUIDE_DAYS, $day >= AIORANK_AIC_GUIDE_DAYS ? 'Ready' : date_i18n( 'M j', $since + ( AIORANK_AIC_GUIDE_DAYS - 1 ) * DAY_IN_SECONDS ), 'Two weeks of numbers to compare' );
+	$act = admin_url( 'admin-post.php' );
+	?>
+	<div id="aior-start" class="aior-grid aior-2">
+		<div class="aior-card">
+			<div class="aior-head">
+				<div>
+					<h2>Get started</h2>
+					<p class="lead"><?php echo (int) $done; ?> of <?php echo (int) $all; ?> done · about 5 minutes · each step helps AI find and quote your site</p>
+				</div>
+				<form method="post" action="<?php echo esc_url( $act ); ?>">
+					<input type="hidden" name="action" value="aiorank_aic_guide" />
+					<?php wp_nonce_field( 'aiorank_aic_guide' ); ?>
+					<button type="submit" name="do" value="hide" class="aior-btn link">Hide</button>
+				</form>
+			</div>
+			<div class="aior-prog"><span style="width:<?php echo esc_attr( (string) round( $done / max( 1, $all ) * 100 ) ); ?>%"></span></div>
+			<ol class="aior-steps">
+				<?php foreach ( $steps as $st ) : ?>
+					<li class="<?php echo $st['done'] ? 'done' : ''; ?>">
+						<span class="ic"><?php echo $st['done'] ? '✓' : ''; ?></span>
+						<div>
+							<b><?php echo esc_html( $st['title'] ); ?></b>
+							<p><?php echo esc_html( $st['text'] ); ?></p>
+							<?php if ( ! empty( $st['cache'] ) ) : ?>
+								<p>In <b><?php echo esc_html( $st['cache']['where'] ); ?></b>, add these lines and save:</p>
+								<textarea class="aior-code" rows="4" readonly onclick="this.select()" aria-label="AI crawler user agents"><?php echo esc_textarea( implode( "\n", aiorank_aic_cache_agents() ) ); ?></textarea>
+								<form method="post" action="<?php echo esc_url( $act ); ?>">
+									<input type="hidden" name="action" value="aiorank_aic_guide" />
+									<?php wp_nonce_field( 'aiorank_aic_guide' ); ?>
+									<button type="submit" name="do" value="cache" class="aior-btn sm">I've done this</button>
+								</form>
+							<?php elseif ( ! $st['done'] && '' !== $st['href'] ) : ?>
+								<a class="aior-btn sm" href="<?php echo esc_url( $st['href'] ); ?>"><?php echo esc_html( $st['btn'] ); ?> →</a>
+							<?php endif; ?>
+						</div>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+		</div>
+		<div class="aior-card">
+			<h2>When your numbers show up</h2>
+			<p class="lead">Day <?php echo (int) $day; ?> · counting since <?php echo esc_html( date_i18n( 'M j, Y', $since ) ); ?></p>
+			<ul class="aior-when">
+				<?php foreach ( $when as $w ) : ?>
+					<li class="<?php echo $w[0] ? 'done' : ''; ?>"><span class="ic"><?php echo $w[0] ? '✓' : ''; ?></span><div><b><?php echo esc_html( $w[2] ); ?></b><span><?php echo esc_html( $w[1] ); ?></span></div></li>
+				<?php endforeach; ?>
+			</ul>
+			<p class="aior-fine">Typical times, not promises: they depend on how often AI crawlers visit your site.</p>
+		</div>
+	</div>
+	<?php
+}
+
+// Sections with nothing counted yet, as one card instead of empty ones.
+function aiorank_aic_wait_card( $rows ) {
+	if ( ! $rows ) {
+		return;
+	}
+	?>
+	<div class="aior-grid">
+		<div class="aior-card aior-wait">
+			<h2>Still counting</h2>
+			<p class="lead">These fill in by themselves as AI crawlers and visitors arrive.</p>
+			<?php foreach ( $rows as $r ) : ?>
+				<div id="<?php echo esc_attr( $r[0] ); ?>" class="aior-wrow">
+					<span class="ic"><?php echo aiorank_aic_icon( $r[1], 15 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
+					<div><b><?php echo esc_html( $r[2] ); ?></b><p><?php echo esc_html( $r[3] ); ?></p></div>
+				</div>
+			<?php endforeach; ?>
 		</div>
 	</div>
 	<?php
@@ -2460,6 +2751,19 @@ function aiorank_aic_css() {
 .aior-adv[open] summary:after{content:"\2212"}
 .aior-adv .opt{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:14px 0;border-top:1px solid #f4f4f5;font-size:13px}
 .aior-adv .opt:first-of-type{margin-top:12px}
+.aior-prog{height:6px;border-radius:99px;background:#f4f4f5;overflow:hidden;margin:2px 0 6px}.aior-prog span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#b8902f,#d4a853)}
+.aior-steps,.aior-when{list-style:none;margin:0;padding:0}
+.aior-steps li,.aior-when li,.aior-wrow{display:flex;gap:12px;align-items:flex-start;padding:11px 0;margin:0;border-top:1px solid var(--bd)}
+.aior-steps li:first-child,.aior-when li:first-child{border-top:0}
+.aior-steps .ic,.aior-when .ic{flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.5px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;box-sizing:border-box}
+.aior-steps li.done .ic,.aior-when li.done .ic{background:var(--okbg);border-color:#bbf7d0;color:var(--ok)}
+.aior-steps li.done b{color:var(--dim);font-weight:600}
+.aior-steps p,.aior-wrow p{margin:2px 0 8px;color:var(--dim);font-size:13px}
+.aior-steps li.done p,.aior-wrow p{margin-bottom:0}
+.aior-steps form{margin:0}
+.aior-when b{display:block;font-weight:600}.aior-when div span{color:var(--dim);font-size:12px}
+.aior-code{display:block;width:100%;max-width:440px;margin:0 0 8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.aior-wrow .ic{flex:none;width:28px;height:28px;border-radius:8px;background:var(--soft);border:1px solid var(--bd);display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}
 .aior-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 16px;border-color:#f1dfb5;background:#fffdf7}
 .aior-ask p{margin:4px 0 0;color:var(--dim);font-size:13px}
 .aior-ask form{margin:0;display:inline-flex;gap:10px;align-items:center}
@@ -2671,6 +2975,28 @@ function aiorank_aic_page() {
 		}
 	);
 	$ai_share = $visits && $visits['visits'] ? $visits['ai'] / $visits['visits'] * 100 : null;
+	$steps    = aiorank_aic_steps( $robots, $blocked, $ready );
+	$steps_ok = count( array_filter( array_column( $steps, 'done' ) ) );
+	$no_bots  = ! $local['bots'] && ! $local['refs'] && ! $local['pages'];
+	$no_visit = ! aiorank_aic_opt( 'visits_off' ) && ( ! $visits || ! $visits['visits'] );
+	$no_404   = ! get_option( 'aiorank_aic_404s', array() ) && ! get_option( 'aiorank_aic_redirects', array() );
+	$wait     = array();
+	if ( $no_bots ) {
+		$cache  = aiorank_aic_page_cache();
+		$e0     = aiorank_aic_engage_get();
+		$wait[] = array(
+			'aior-visitors',
+			'bot',
+			'AI crawler visits',
+			'Counting since ' . date_i18n( 'M j', $e0['installed'] ? (int) $e0['installed'] : time() ) . '. GPTBot, ClaudeBot and PerplexityBot usually show up within a few days to a week.' . ( $cache && ! $cache['excluded'] && empty( $e0['cache_ok'] ) ? ' ' . $cache['name'] . ' may hide them: add AI crawlers to its list of user agents not to cache.' : '' ),
+		);
+	}
+	if ( $no_visit ) {
+		$wait[] = array( 'aior-traffic', 'trend', 'Share of your traffic from AI', "Counted without cookies as people open your pages. Visits by logged-in editors aren't counted." );
+	}
+	if ( $no_404 ) {
+		$wait[] = array( 'aior-404', 'file', 'Broken pages AI asks for', "Shows when an AI crawler, or someone sent by an AI answer, asks for a page that doesn't exist, with a one-click redirect." );
+	}
 	$engage   = aiorank_aic_engage_get();
 	if ( '' === $engage['win'] && $engage['installed'] && time() - (int) $engage['installed'] >= 14 * DAY_IN_SECONDS ) {
 		$bot_month = 0;
@@ -2689,7 +3015,7 @@ function aiorank_aic_page() {
 		<?php if ( $msg ) : ?>
 			<div class="aior-notice info"><?php echo esc_html( $msg ); ?></div>
 		<?php endif; ?>
-		<?php aiorank_aic_review_card(); ?>
+		<?php aiorank_aic_review_card( $steps_ok, count( $steps ), count( $steps ) > 1 && $steps[0]['done'] && $steps[1]['done'] ); ?>
 
 		<div class="aior-hero">
 			<div class="aior-brand">
@@ -2741,7 +3067,9 @@ function aiorank_aic_page() {
 			<a href="#aior-pages"><?php echo aiorank_aic_icon( 'file', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>Pages<?php if ( $ready['rows'] ) : ?><span class="n <?php echo $weak ? 'bad' : 'ok'; ?>"><?php echo $weak ? (int) $weak . ' to improve' : 'OK'; ?></span><?php endif; ?></a>
 			<a href="#aior-settings" onclick="document.getElementById('aior-settings').open=true"><?php echo aiorank_aic_icon( 'gear', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>Settings</a>
 		</nav>
-		
+
+		<?php aiorank_aic_guide_card( $steps, $local, $visits, $woo ); ?>
+
 		<div id="aior-overview" class="aior-grid aior-k4">
 			<?php if ( ! $l && null !== $readiness['score'] ) : ?>
 			<a class="aior-card aior-kpi" href="#aior-ready" style="text-decoration:none;color:inherit">
@@ -2918,6 +3246,7 @@ function aiorank_aic_page() {
 		<?php if ( $ok ) : ?>
 			<?php aiorank_aic_ready_card( $readiness, true ); ?>
 		<?php endif; ?>
+		<?php if ( ! $no_bots ) : ?>
 		<div id="aior-visitors" class="aior-grid aior-2">
 			<div class="aior-card">
 				<div class="aior-head">
@@ -2979,6 +3308,7 @@ function aiorank_aic_page() {
 				<?php endif; ?>
 			</div>
 		</div>
+		<?php endif; ?>
 
 		<?php if ( $local['bots'] ) : ?>
 			<div class="aior-grid">
@@ -3007,6 +3337,7 @@ function aiorank_aic_page() {
 			</div>
 		<?php endif; ?>
 
+		<?php if ( ! $no_visit ) : ?>
 		<div id="aior-traffic" class="aior-grid aior-2">
 			<div class="aior-card">
 				<h2>How much of your traffic comes from AI?</h2>
@@ -3059,6 +3390,7 @@ function aiorank_aic_page() {
 				<?php endif; ?>
 			</div>
 		</div>
+		<?php endif; ?>
 
 		<?php if ( null !== $woo ) : ?>
 			<div id="aior-revenue" class="aior-grid aior-2">
@@ -3216,6 +3548,7 @@ function aiorank_aic_page() {
 			$redirs = get_option( 'aiorank_aic_redirects', array() );
 			$redirs = is_array( $redirs ) ? $redirs : array();
 			?>
+			<?php if ( ! $no_404 ) : ?>
 			<div id="aior-404" class="aior-card">
 				<div class="aior-head">
 					<div>
@@ -3271,6 +3604,7 @@ function aiorank_aic_page() {
 					</table></div>
 				<?php endif; ?>
 			</div>
+			<?php endif; ?>
 
 			<?php $ix = aiorank_aic_ix_get(); ?>
 			<div id="aior-indexnow" class="aior-card">
@@ -3361,6 +3695,8 @@ function aiorank_aic_page() {
 				<?php endif; ?>
 			</div>
 		</div>
+
+		<?php aiorank_aic_wait_card( $wait ); ?>
 
 		<details id="aior-settings" class="aior-card aior-adv" style="margin-top:16px">
 			<summary>Advanced</summary>

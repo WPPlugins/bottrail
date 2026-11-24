@@ -4,7 +4,7 @@ Tags: ai, chatgpt, gptbot, llms.txt, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.7.0
+Stable tag: 2.8.0
 Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -84,6 +84,12 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.8.0 =
+* Get started: a short list of what to do on day one, ticked off as you go, and when each number usually shows up.
+* Tells you when a page cache (LiteSpeed Cache, WP Rocket, W3 Total Cache, WP Super Cache) hides AI crawler visits, and what to add to it.
+* Sections with nothing counted yet are grouped into one "Still counting" card.
+* No fatal error when a copy from before 2.6.0 (AIORank, BotTrail or Crawlsight) is active too: this one waits until that copy is deactivated.
 
 = 2.7.0 =
 * AI score for every post: type the question buyers ask AI, get a 0–100 score with fixes in the editor, and an "AI score" column in the Posts, Pages and Products lists.
