@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       BotTrail – AI Crawler Tracker, robots.txt Fix & llms.txt
+ * Plugin Name:       BotTrail – llms.txt Generator & AI Crawler Tracker
  * Plugin URI:        https://www.aiorank.io/wordpress
  * Description:       See which AI crawlers (GPTBot, ClaudeBot, PerplexityBot…) visit your site, whether your robots.txt blocks them, build an llms.txt — and, with a free AIORank account, whether AI assistants recommend you.
- * Version:           2.8.1
+ * Version:           2.9.0
  * Requires at least: 5.6
  * Requires PHP:      7.2
  * Author:            AIORank

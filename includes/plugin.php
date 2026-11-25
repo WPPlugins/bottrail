@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIORANK_AIC_VERSION', '2.8.1' );
+define( 'AIORANK_AIC_VERSION', '2.9.0' );
 // AI agent pattern version 2026-10-06.
 define( 'AIORANK_AIC_AGENTS', '~gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|claude-user|perplexitybot|perplexity-user|google-cloudvertexbot|applebot|meta-externalagent|meta-webindexer|meta-externalfetcher|ccbot|bytespider|amazonbot|amzn-searchbot|amzn-user|duckassistbot|mistralai-user|mistralai-index|mistralai-training|aiorank-test~i' );
 define( 'AIORANK_AIC_REFERRERS', '~^https?:\/\/([a-z0-9-]+\.)*(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai)(\/|:|$)~i' );
@@ -46,6 +46,11 @@ function aiorank_aic_bots() {
 }
 function aiorank_aic_robot_tokens() {
 	return array( 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-CloudVertexBot', 'Applebot', 'meta-externalagent', 'meta-webindexer', 'meta-externalfetcher', 'CCBot', 'Bytespider', 'Amazonbot', 'Amzn-SearchBot', 'Amzn-User', 'DuckAssistBot', 'MistralAI-User', 'MistralAI-Index', 'MistralAI-Training', 'Google-Extended', 'Applebot-Extended' );
+}
+// Crawlers that collect content to train AI models (2.9.0): the "Block AI
+// training, keep AI search" choice blocks these and nothing else.
+function aiorank_aic_training_tokens() {
+	return array( 'GPTBot', 'ClaudeBot', 'meta-externalagent', 'CCBot', 'Bytespider', 'Amazonbot', 'MistralAI-Training', 'Google-Extended', 'Applebot-Extended' );
 }
 
 function aiorank_aic_opt( $key, $default = '' ) {
@@ -249,6 +254,7 @@ function aiorank_aic_deactivate() {
 	wp_clear_scheduled_hook( 'aiorank_aic_cron' );
 	wp_clear_scheduled_hook( 'aiorank_aic_watch' );
 	wp_clear_scheduled_hook( 'aiorank_aic_ix_send' );
+	wp_clear_scheduled_hook( 'aiorank_aic_llms_rebuild' );
 }
 
 // ---- llms.txt ---------------------------------------------------------------
@@ -257,15 +263,20 @@ function aiorank_aic_serve_llms() {
 	if ( ! aiorank_aic_opt( 'llms_on' ) ) {
 		return;
 	}
-	$want = wp_parse_url( home_url( '/llms.txt' ), PHP_URL_PATH );
 	$path = strtok( aiorank_aic_server( 'REQUEST_URI' ), '?' );
-	if ( $path !== $want ) {
+	if ( wp_parse_url( home_url( '/llms.txt' ), PHP_URL_PATH ) === $path ) {
+		$file = 'llms.txt';
+		$text = (string) get_option( 'aiorank_aic_llms', '' );
+	} elseif ( aiorank_aic_opt( 'llms_full_on' ) && wp_parse_url( home_url( '/llms-full.txt' ), PHP_URL_PATH ) === $path ) {
+		$file = 'llms-full.txt';
+		$text = aiorank_aic_llms_full();
+	} else {
 		return;
 	}
-	$text = (string) get_option( 'aiorank_aic_llms', '' );
 	if ( '' === trim( $text ) ) {
 		return;
 	}
+	aiorank_aic_llms_hit( $file );
 	header( 'Content-Type: text/plain; charset=utf-8' );
 	header( 'X-Robots-Tag: noindex' );
 	// text/plain, not HTML: escaping would corrupt it (& → &amp;). The text was
@@ -285,7 +296,7 @@ function aiorank_aic_build_llms() {
 	}
 	$excerpt = function ( $post ) {
 		$t = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 25, '…' );
-		return trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $t ) ) );
+		return trim( preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( $t ), ENT_QUOTES, 'UTF-8' ) ) );
 	};
 	$pages = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'numberposts' => 40, 'orderby' => 'menu_order title', 'order' => 'ASC', 'has_password' => false ) );
 	if ( $pages ) {
@@ -305,7 +316,126 @@ function aiorank_aic_build_llms() {
 		}
 		$lines[] = '';
 	}
+	// WooCommerce products (2.9.0).
+	$products = post_type_exists( 'product' ) ? get_posts( array( 'post_type' => 'product', 'post_status' => 'publish', 'numberposts' => 40, 'has_password' => false ) ) : array();
+	if ( $products ) {
+		$lines[] = '## Products';
+		foreach ( $products as $p ) {
+			$e = $excerpt( $p );
+			$lines[] = '- [' . wp_strip_all_tags( get_the_title( $p ) ) . '](' . get_permalink( $p ) . ')' . ( '' !== $e ? ': ' . $e : '' );
+		}
+		$lines[] = '';
+	}
 	return implode( "\n", $lines );
+}
+
+// llms-full.txt (2.9.0): the plain text of the site's pages, posts and
+// products, for assistants that read a whole site at once. Built on request,
+// kept 12 hours, dropped whenever something is published or updated.
+function aiorank_aic_llms_full() {
+	$cached = get_transient( 'aiorank_aic_llms_full' );
+	if ( is_string( $cached ) && '' !== $cached ) {
+		return $cached;
+	}
+	$out  = array( '# ' . wp_strip_all_tags( get_bloginfo( 'name' ) ), '' );
+	$desc = wp_strip_all_tags( get_bloginfo( 'description' ) );
+	if ( '' !== $desc ) {
+		$out[] = '> ' . $desc;
+		$out[] = '';
+	}
+	$size  = 0;
+	$types = array( 'page' => 40, 'post' => 30 );
+	if ( post_type_exists( 'product' ) ) {
+		$types['product'] = 30;
+	}
+	foreach ( $types as $type => $n ) {
+		foreach ( get_posts( array( 'post_type' => $type, 'post_status' => 'publish', 'numberposts' => $n, 'has_password' => false ) ) as $p ) {
+			$body  = html_entity_decode( wp_strip_all_tags( strip_shortcodes( (string) $p->post_content ) ), ENT_QUOTES, 'UTF-8' );
+			$body  = trim( preg_replace( '/\n\s*\n+/', "\n\n", preg_replace( '/[ \t]+/', ' ', $body ) ) );
+			$chunk = '## ' . wp_strip_all_tags( get_the_title( $p ) ) . "\nURL: " . get_permalink( $p ) . "\n\n" . $body . "\n";
+			if ( $size + strlen( $chunk ) > 400000 ) {
+				break 2;
+			}
+			$out[] = $chunk;
+			$size += strlen( $chunk );
+		}
+	}
+	$text = implode( "\n", $out );
+	set_transient( 'aiorank_aic_llms_full', $text, 12 * HOUR_IN_SECONDS );
+	return $text;
+}
+
+// Which AI crawlers fetched llms.txt / llms-full.txt (2.9.0), per file:
+// label => array( 'n' => count, 'last' => time ). Kept on this site only.
+function aiorank_aic_llms_hit( $file ) {
+	$ua = (string) aiorank_aic_server( 'HTTP_USER_AGENT' );
+	if ( '' === $ua || false !== stripos( $ua, AIORANK_AIC_TEST_AGENT ) ) {
+		return;
+	}
+	$label = aiorank_aic_bot_label( $ua );
+	if ( '' === $label ) {
+		return;
+	}
+	$h = get_option( 'aiorank_aic_llms_hits', array() );
+	$h = is_array( $h ) ? $h : array();
+	if ( ! isset( $h[ $file ][ $label ] ) ) {
+		$h[ $file ][ $label ] = array( 'n' => 0, 'last' => 0 );
+	}
+	$h[ $file ][ $label ]['n']    = (int) $h[ $file ][ $label ]['n'] + 1;
+	$h[ $file ][ $label ]['last'] = time();
+	update_option( 'aiorank_aic_llms_hits', $h, false );
+}
+// Both files together, most-read first: label => array( 'n', 'last' ).
+function aiorank_aic_llms_hits_list() {
+	$h   = get_option( 'aiorank_aic_llms_hits', array() );
+	$out = array();
+	foreach ( is_array( $h ) ? $h : array() as $rows ) {
+		foreach ( (array) $rows as $label => $r ) {
+			if ( ! isset( $out[ $label ] ) ) {
+				$out[ $label ] = array( 'n' => 0, 'last' => 0 );
+			}
+			$out[ $label ]['n']   += (int) $r['n'];
+			$out[ $label ]['last'] = max( $out[ $label ]['last'], (int) $r['last'] );
+		}
+	}
+	uasort(
+		$out,
+		function ( $a, $b ) {
+			return $b['n'] - $a['n'];
+		}
+	);
+	return $out;
+}
+
+// Keep llms.txt up to date (2.9.0): rebuilt a minute after a page, post or
+// product is published, updated or unpublished. On by default only for a site
+// that never saved its own llms.txt, so earlier hand edits are never replaced.
+function aiorank_aic_llms_auto() {
+	$v = aiorank_aic_opt( 'llms_auto', null );
+	if ( null === $v ) {
+		return '' === (string) get_option( 'aiorank_aic_llms', '' );
+	}
+	return (bool) $v;
+}
+add_action( 'transition_post_status', 'aiorank_aic_llms_changed', 10, 3 );
+function aiorank_aic_llms_changed( $new_status, $old_status, $post ) {
+	if ( ( 'publish' !== $new_status && 'publish' !== $old_status ) || ! in_array( $post->post_type, array( 'page', 'post', 'product' ), true ) ) {
+		return;
+	}
+	delete_transient( 'aiorank_aic_llms_full' );
+	if ( aiorank_aic_opt( 'llms_on' ) && aiorank_aic_llms_auto() && ! wp_next_scheduled( 'aiorank_aic_llms_rebuild' ) ) {
+		wp_schedule_single_event( time() + 60, 'aiorank_aic_llms_rebuild' );
+	}
+}
+add_action( 'aiorank_aic_llms_rebuild', 'aiorank_aic_llms_rebuild' );
+function aiorank_aic_llms_rebuild() {
+	if ( ! aiorank_aic_llms_auto() ) {
+		return;
+	}
+	if ( null === aiorank_aic_opt( 'llms_auto', null ) ) {
+		aiorank_aic_set( 'llms_auto', 1 );
+	}
+	update_option( 'aiorank_aic_llms', aiorank_aic_build_llms(), false );
 }
 
 // ---- robots.txt check -------------------------------------------------------
@@ -404,7 +534,22 @@ function aiorank_aic_robots() {
 		}
 		$rows[ $token ] = array( 'state' => $state, 'line' => $line );
 	}
+	// Crawlers the owner chose to keep out (Block AI training) aren't a problem.
+	$optout = aiorank_aic_training_blocked();
+	foreach ( $rows as $tok => $r ) {
+		if ( 'allowed' !== $r['state'] && in_array( $tok, $optout, true ) ) {
+			$rows[ $tok ]['state'] = 'optout';
+		}
+	}
 	return array( 'ok' => 200 === $status || 404 === $status, 'status' => $status, 'rows' => $rows, 'virtual' => $virtual );
+}
+// 'optout' = blocked on purpose with Block AI training (2.9.0).
+function aiorank_aic_state_ok( $state ) {
+	return 'allowed' === $state || 'optout' === $state;
+}
+function aiorank_aic_training_blocked() {
+	$b = get_option( 'aiorank_aic_robots_block', array() );
+	return is_array( $b ) ? array_values( array_intersect( aiorank_aic_training_tokens(), $b ) ) : array();
 }
 
 // ---- robots.txt fix + watch (2.2.0) ---------------------------------------
@@ -438,10 +583,11 @@ function aiorank_aic_allowed_bots() {
 add_filter( 'robots_txt', 'aiorank_aic_robots_filter', 999 );
 function aiorank_aic_robots_filter( $output ) {
 	$allow = aiorank_aic_allowed_bots();
-	if ( ! $allow ) {
+	$block = aiorank_aic_training_blocked();
+	if ( ! $allow && ! $block ) {
 		return $output;
 	}
-	$lc     = array_map( 'strtolower', $allow );
+	$lc     = array_map( 'strtolower', array_merge( $allow, $block ) );
 	$blocks = array();
 	$cur    = null;
 	$in_ua  = false;
@@ -486,16 +632,68 @@ function aiorank_aic_robots_filter( $output ) {
 		}
 	}
 	$path  = (string) wp_parse_url( site_url(), PHP_URL_PATH );
-	$out[] = '';
-	$out[] = '# Allowed by the BotTrail plugin';
-	foreach ( $allow as $token ) {
-		$out[] = 'User-agent: ' . $token;
-		$out[] = 'Allow: /';
-		$out[] = 'Disallow: ' . $path . '/wp-admin/';
-		$out[] = 'Allow: ' . $path . '/wp-admin/admin-ajax.php';
+	if ( $allow ) {
+		$out[] = '';
+		$out[] = '# Allowed by the BotTrail plugin';
+		foreach ( $allow as $token ) {
+			$out[] = 'User-agent: ' . $token;
+			$out[] = 'Allow: /';
+			$out[] = 'Disallow: ' . $path . '/wp-admin/';
+			$out[] = 'Allow: ' . $path . '/wp-admin/admin-ajax.php';
+			$out[] = '';
+		}
+	}
+	if ( $block ) {
+		$out[] = '';
+		$out[] = '# AI training crawlers blocked by the BotTrail plugin (AI search crawlers stay allowed)';
+		foreach ( $block as $token ) {
+			$out[] = 'User-agent: ' . $token;
+		}
+		$out[] = 'Disallow: /';
 		$out[] = '';
 	}
 	return implode( "\n", $out );
+}
+
+// Block AI training, keep AI search (2.9.0).
+add_action( 'admin_post_aiorank_aic_training', 'aiorank_aic_training_save' );
+function aiorank_aic_training_save() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( 'Not allowed' );
+	}
+	check_admin_referer( 'aiorank_aic_training' );
+	if ( ! empty( $_POST['block_training'] ) ) {
+		update_option( 'aiorank_aic_robots_block', aiorank_aic_training_tokens(), false );
+		update_option( 'aiorank_aic_robots_allow', array_values( array_diff( aiorank_aic_allowed_bots(), aiorank_aic_training_tokens() ) ), false );
+		$msg = 'AI training crawlers are now blocked. AI search and answer crawlers stay allowed.';
+	} else {
+		update_option( 'aiorank_aic_robots_block', array(), false );
+		$msg = 'AI training crawlers are no longer blocked by BotTrail.';
+	}
+	aiorank_aic_watch_baseline();
+	set_transient( 'aiorank_aic_msg', $msg, 120 );
+	wp_safe_redirect( aiorank_aic_admin_url() . '#robots' );
+	exit;
+}
+
+// "Share these numbers" (2.9.0): opens aiorank.io's card page with the last
+// 30 days' counts. Nothing is sent unless the owner clicks.
+function aiorank_aic_share_url( $local ) {
+	$top = array();
+	foreach ( $local['bots'] as $label => $b ) {
+		if ( $b['month'] > 0 ) {
+			$top[ $label ] = (int) $b['month'];
+		}
+	}
+	arsort( $top );
+	$args = array(
+		'n'    => (string) array_sum( $top ),
+		'bots' => (string) count( $top ),
+		'top'  => implode( ',', array_slice( array_keys( $top ), 0, 3 ) ),
+		'site' => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+		'from' => 'bottrail',
+	);
+	return add_query_arg( array_map( 'rawurlencode', $args ), AIORANK_AIC_BASE . '/crawler-card' );
 }
 
 add_action( 'admin_post_aiorank_aic_robots_fix', 'aiorank_aic_robots_fix' );
@@ -538,7 +736,7 @@ function aiorank_aic_blocked_now( $robots = null ) {
 	}
 	$out = array();
 	foreach ( $robots['rows'] as $token => $r ) {
-		if ( 'allowed' !== $r['state'] ) {
+		if ( ! aiorank_aic_state_ok( $r['state'] ) ) {
 			$out[] = $token;
 		}
 	}
@@ -1779,6 +1977,9 @@ function aiorank_aic_save_llms() {
 		$text = isset( $_POST['llms'] ) ? sanitize_textarea_field( wp_unslash( $_POST['llms'] ) ) : '';
 		update_option( 'aiorank_aic_llms', substr( $text, 0, 100000 ), false );
 		aiorank_aic_set( 'llms_on', ! empty( $_POST['llms_on'] ) ? 1 : 0 );
+		aiorank_aic_set( 'llms_auto', ! empty( $_POST['llms_auto'] ) ? 1 : 0 );
+		aiorank_aic_set( 'llms_full_on', ! empty( $_POST['llms_full_on'] ) ? 1 : 0 );
+		delete_transient( 'aiorank_aic_llms_full' );
 		$msg = 'llms.txt saved.';
 	}
 	set_transient( 'aiorank_aic_msg', $msg, 120 );
@@ -2289,7 +2490,7 @@ function aiorank_aic_readiness( $robots, $ready ) {
 		$bad   = 0;
 		$lost  = 0.0;
 		foreach ( $robots['rows'] as $r ) {
-			if ( 'allowed' !== $r['state'] ) {
+			if ( ! aiorank_aic_state_ok( $r['state'] ) ) {
 				$bad++;
 				$lost += 'blocked' === $r['state'] ? 1 : 0.5;
 			}
@@ -2299,7 +2500,7 @@ function aiorank_aic_readiness( $robots, $ready ) {
 			'got'    => 25 * ( 1 - $lost / $total ),
 			'ok'     => 0 === $bad,
 			'title'  => 'AI crawlers can read your site',
-			'detail' => $bad ? $bad . ' of ' . $total . ' AI crawlers are blocked or limited by robots.txt' : 'robots.txt lets all ' . $total . ' AI crawlers in',
+			'detail' => $bad ? $bad . ' of ' . $total . ' AI crawlers are blocked or limited by robots.txt' : ( aiorank_aic_training_blocked() ? 'robots.txt lets every AI search and answer crawler in (AI training blocked by your choice)' : 'robots.txt lets all ' . $total . ' AI crawlers in' ),
 			'fix'    => $bad ? '#robots' : '',
 			'fixl'   => 'Fix',
 		);
@@ -2952,7 +3153,7 @@ function aiorank_aic_page() {
 	$blocked  = $robots['ok'] ? array_filter(
 		$robots['rows'],
 		function ( $r ) {
-			return 'allowed' !== $r['state'];
+			return ! aiorank_aic_state_ok( $r['state'] );
 		}
 	) : array();
 	$n_bots   = $robots['ok'] ? count( $robots['rows'] ) : 0;
@@ -3294,6 +3495,12 @@ function aiorank_aic_page() {
 						<div><b><?php echo esc_html( number_format_i18n( (int) $month_n ) ); ?></b><span>Crawler requests · 30 days</span></div>
 						<div><b><?php echo esc_html( number_format_i18n( (int) $local['refs'] ) ); ?></b><span>Visits from AI answers</span></div>
 					</div>
+					<?php if ( $month_n > 0 ) : ?>
+						<div class="aior-row" style="margin-top:12px">
+							<a class="aior-btn sm" href="<?php echo esc_url( aiorank_aic_share_url( $local ) ); ?>" target="_blank" rel="noopener">Share these numbers ↗</a>
+							<span class="aior-muted">Makes an image for LinkedIn or X. Opens aiorank.io with the 30-day counts and your site's address.</span>
+						</div>
+					<?php endif; ?>
 				<?php endif; ?>
 			</div>
 
@@ -3485,7 +3692,7 @@ function aiorank_aic_page() {
 							<?php endif; ?>
 						</form>
 					<?php else : ?>
-						<div class="aior-status ok"><span class="big">✓</span><span>Your robots.txt lets every AI crawler in (<?php echo (int) $n_bots; ?> checked).</span></div>
+						<div class="aior-status ok"><span class="big">✓</span><span><?php echo aiorank_aic_training_blocked() ? 'Your robots.txt lets every AI search and answer crawler in; AI training crawlers are blocked, as you chose' : 'Your robots.txt lets every AI crawler in'; ?> (<?php echo (int) $n_bots; ?> checked).</span></div>
 					<?php endif; ?>
 					<?php $allowed = aiorank_aic_allowed_bots(); ?>
 					<?php if ( $allowed ) : ?>
@@ -3501,6 +3708,27 @@ function aiorank_aic_page() {
 						<p class="aior-fine">Checked against the robots.txt WordPress builds — your site couldn't fetch its own address just now.</p>
 					<?php endif; ?>
 				<?php endif; ?>
+				<?php $tblock = aiorank_aic_training_blocked(); ?>
+				<div style="margin-top:14px;padding-top:14px;border-top:1px solid #f4f4f5">
+					<b>AI training</b>
+					<p class="aior-fine" style="margin-top:4px">Keep out the crawlers that collect content to train AI models (<?php echo esc_html( implode( ', ', aiorank_aic_training_tokens() ) ); ?>) while AI search and answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot and others) stay allowed, so assistants can still find, quote and link to your pages. The trade-off: new AI models learn less about you from their training data.</p>
+					<?php if ( aiorank_aic_robots_is_file() ) : ?>
+						<p class="aior-fine">Your robots.txt is a file in your site's root folder, so WordPress can't change it. To block AI training, add these lines to it:</p>
+						<textarea class="aior-code" rows="4" readonly onclick="this.select()" aria-label="robots.txt lines that block AI training"><?php echo esc_textarea( 'User-agent: ' . implode( "\nUser-agent: ", aiorank_aic_training_tokens() ) . "\nDisallow: /" ); ?></textarea>
+					<?php else : ?>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aior-row">
+							<input type="hidden" name="action" value="aiorank_aic_training" />
+							<?php wp_nonce_field( 'aiorank_aic_training' ); ?>
+							<?php if ( $tblock ) : ?>
+								<span class="aior-pill ok"><i></i>AI training blocked · AI search allowed</span>
+								<button type="submit" name="allow_training" value="1" class="aior-btn sm">Allow AI training again</button>
+							<?php else : ?>
+								<input type="hidden" name="block_training" value="1" />
+								<button type="submit" class="aior-btn sm">Block AI training, keep AI search</button>
+							<?php endif; ?>
+						</form>
+					<?php endif; ?>
+				</div>
 				<?php $watch = aiorank_aic_watch_get(); ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:14px;padding-top:14px;border-top:1px solid #f4f4f5">
 					<input type="hidden" name="action" value="aiorank_aic_watch_email" />
@@ -3530,12 +3758,28 @@ function aiorank_aic_page() {
 					<?php wp_nonce_field( 'aiorank_aic_llms' ); ?>
 					<textarea name="llms" rows="12" aria-label="llms.txt"><?php echo esc_textarea( '' !== $llms ? $llms : aiorank_aic_build_llms() ); ?></textarea>
 					<label class="aior-check" style="margin-top:10px"><input type="checkbox" name="llms_on" value="1" <?php checked( aiorank_aic_opt( 'llms_on' ) ); ?> /> <span>Serve it at <code><?php echo esc_html( home_url( '/llms.txt' ) ); ?></code></span></label>
+					<label class="aior-check"><input type="checkbox" name="llms_auto" value="1" <?php checked( aiorank_aic_llms_auto() ); ?> /> <span>Keep it up to date: rebuild it whenever a page, post or product is published or updated <span class="aior-muted">— replaces edits made here</span></span></label>
+					<label class="aior-check"><input type="checkbox" name="llms_full_on" value="1" <?php checked( aiorank_aic_opt( 'llms_full_on' ) ); ?> /> <span>Also serve <code><?php echo esc_html( home_url( '/llms-full.txt' ) ); ?></code> <span class="aior-muted">— the full text of your pages, for assistants that read a whole site</span></span></label>
 					<div class="aior-row">
 						<button type="submit" name="save" value="1" class="aior-btn gold sm">Save llms.txt</button>
 						<button type="submit" name="regenerate" value="1" class="aior-btn sm">Rebuild from my pages</button>
 					</div>
 					<p class="aior-fine">If your host already has an llms.txt file in the site's root folder, that file wins.</p>
 				</form>
+				<?php $llms_hits = aiorank_aic_llms_hits_list(); ?>
+				<?php if ( $llms_hits ) : ?>
+					<p class="aior-fine"><b>Read by AI crawlers:</b>
+						<?php
+						$parts = array();
+						foreach ( array_slice( $llms_hits, 0, 6, true ) as $label => $h ) {
+							$parts[] = $label . ' ' . number_format_i18n( $h['n'] ) . '× (last ' . date_i18n( 'M j', $h['last'] ) . ')';
+						}
+						echo esc_html( implode( ' · ', $parts ) );
+						?>
+					</p>
+				<?php elseif ( aiorank_aic_opt( 'llms_on' ) ) : ?>
+					<p class="aior-fine">No AI crawler has fetched it yet. BotTrail lists each one that does here.</p>
+				<?php endif; ?>
 			</div>
 		</div>
 

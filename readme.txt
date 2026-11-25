@@ -1,15 +1,15 @@
-=== BotTrail – AI Crawler Tracker, robots.txt Fix & llms.txt ===
+=== BotTrail – llms.txt Generator & AI Crawler Tracker ===
 Contributors: aiorank
-Tags: ai, chatgpt, gptbot, llms.txt, ai seo
+Tags: llms.txt, ai crawlers, block ai bots, gptbot, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.8.1
+Stable tag: 2.9.0
 Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI visibility for WordPress: see which AI crawlers visit, fix robots.txt blocks, build an llms.txt, and check if ChatGPT recommends you.
+Auto-updating llms.txt, AI crawler tracking, and one-click "block AI training, keep AI search" robots.txt. Free, no account.
 
 == Description ==
 
@@ -23,12 +23,14 @@ AI assistants like ChatGPT, Gemini and Perplexity now answer the questions your 
 * **Revenue from AI (WooCommerce).** Orders and revenue from people who came from AI answers, by assistant, and what they bought — from WooCommerce's own order attribution.
 * **AI visitors.** Counts requests from AI crawlers (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, ChatGPT-User, Google-CloudVertexBot, Applebot and more — list version 2026-10-06) and visits that arrive from AI answers, by crawler, by page and by month, for 12 months — kept in your own WordPress database.
 * **AI crawler access.** Reads your robots.txt and shows which AI crawlers are blocked, and the exact line that blocks them. One click allows the ones you choose (WordPress admin stays off-limits; undo any time). Warns when "Discourage search engines" is on.
+* **Block AI training, keep AI search.** One click keeps out the crawlers that collect content to train AI models (GPTBot, ClaudeBot, CCBot, Google-Extended, Applebot-Extended, Bytespider, Meta-ExternalAgent and more) while the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot…) stay allowed, so assistants can still find, quote and link to you. Undo any time.
 * **Blocked-crawler alerts.** Checks your robots.txt daily and warns you — in WordPress, and by email if you want — when a security or SEO plugin or a site change starts blocking an AI crawler.
 * **AI score for every post.** Type the question buyers ask ChatGPT about a post and get a score out of 100 in the editor, with what to fix: a direct answer up top, the question in the title, a subheading and the URL, question headings, lists, FAQ, sources, image descriptions. An "AI score" column in the Posts, Pages and Products lists shows which pages need work. Works next to Yoast, Rank Math and other SEO plugins.
 * **FAQ block with FAQ schema.** Questions with short answers — the format AI answers quote most — plus FAQPage structured data. Leaves the schema to your SEO plugin's FAQ block if the page has one.
 * **Broken pages AI asks for.** Lists the addresses AI crawlers and visitors from AI answers request that don't exist — old URLs, or ones an AI assistant made up — with a one-click 301 redirect to the page that answers them.
 * **Instant indexing (IndexNow).** Optional: new and updated pages are sent to Bing — whose index ChatGPT search and Copilot answer from — and the other IndexNow engines within minutes.
-* **llms.txt.** Builds an llms.txt from your pages and posts, lets you edit it, and can serve it at /llms.txt.
+* **llms.txt generator.** Builds an llms.txt from your pages, posts and WooCommerce products, lets you edit it, serves it at /llms.txt and keeps it up to date every time you publish. Optional llms-full.txt with the full text of your pages. Shows which AI crawlers have actually fetched it, and when.
+* **Share your numbers.** One click turns the last 30 days' AI crawler visits into an image for LinkedIn or X.
 * **Dashboard widget** with this week's AI crawler visits, your AI readiness, and revenue from AI.
 
 Optionally, add your email to keep your AIORank details for the site and get tips and offers (an unticked box). Every feature works without it.
@@ -48,7 +50,7 @@ This plugin connects to AIORank (https://www.aiorank.io), a service that measure
 * **IndexNow, only if you turn on Instant indexing** — when you publish or update a post, page or product, its address (and the site's IndexNow key) is sent to https://api.indexnow.org/indexnow, which shares it with Microsoft Bing and the other search engines that take part in IndexNow. The key file is served by your site at /<key>.txt. Nothing else is sent. IndexNow terms (with its privacy section): https://www.indexnow.org/terms
 * **While connected on an AIORank plan with AI crawler tracking** — requests from AI crawlers (user agent, page path, status code and the crawler's IP address, to verify it) and visits that came from AI answers (page path and the AI site that referred them — never the visitor's IP address) are sent to https://www.aiorank.io/api/agent-logs/ingest. No other traffic is sent.
 
-The optional weekly email and the robots.txt alert are sent by your own site (wp_mail) to the site's admin email — nothing is sent to AIORank for them. The "Buy us a coffee" link opens https://www.aiorank.io/tip, which forwards to a payment page; nothing is sent unless you click it.
+The optional weekly email and the robots.txt alert are sent by your own site (wp_mail) to the site's admin email — nothing is sent to AIORank for them. The "Buy us a coffee" link opens https://www.aiorank.io/tip, which forwards to a payment page; nothing is sent unless you click it. The "Share these numbers" button opens https://www.aiorank.io/crawler-card with the last 30 days' AI crawler request count, how many AI crawlers visited, the top three crawler names and the site's address in the link, to make the image; nothing is sent unless you click it.
 
 The robots.txt check reads your own site's robots.txt. AIORank Terms of Service: https://www.aiorank.io/terms — Privacy Policy: https://www.aiorank.io/privacy-policy
 
@@ -84,6 +86,13 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.9.0 =
+* llms.txt keeps itself up to date: rebuilt a minute after you publish or update a page, post or product (on by default for sites that never edited their llms.txt by hand).
+* llms.txt now lists WooCommerce products, and an optional llms-full.txt serves the full text of your pages.
+* See which AI crawlers fetched your llms.txt and llms-full.txt, and when.
+* Block AI training, keep AI search: one click blocks AI training crawlers in robots.txt while AI search and answer crawlers stay allowed.
+* Share these numbers: makes an image of the last 30 days' AI crawler visits for LinkedIn or X (opens aiorank.io only when you click).
 
 = 2.8.1 =
 * The Connect links now say which button was clicked, so AIORank can tell which part of the plugin people find useful. Nothing else is sent.
