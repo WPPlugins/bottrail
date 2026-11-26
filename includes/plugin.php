@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIORANK_AIC_VERSION', '2.9.0' );
+define( 'AIORANK_AIC_VERSION', '2.10.0' );
 // AI agent pattern version 2026-10-06.
 define( 'AIORANK_AIC_AGENTS', '~gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|claude-user|perplexitybot|perplexity-user|google-cloudvertexbot|applebot|meta-externalagent|meta-webindexer|meta-externalfetcher|ccbot|bytespider|amazonbot|amzn-searchbot|amzn-user|duckassistbot|mistralai-user|mistralai-index|mistralai-training|aiorank-test~i' );
 define( 'AIORANK_AIC_REFERRERS', '~^https?:\/\/([a-z0-9-]+\.)*(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai)(\/|:|$)~i' );
@@ -2062,7 +2062,7 @@ function aiorank_aic_register_email() {
 	} else {
 		aiorank_aic_set( 'registered', 1 );
 		aiorank_aic_set( 'lead_pending', null === $ok ? time() : 0 );
-		set_transient( 'aiorank_aic_msg', 'Thanks — you are all set.', 120 );
+		set_transient( 'aiorank_aic_msg', null === $ok ? 'Thanks — your free AI check will be emailed to ' . $email . ' shortly.' : 'Thanks — your free AI check is on its way to ' . $email . '. Check your inbox.', 120 );
 	}
 	wp_safe_redirect( aiorank_aic_admin_url() );
 	exit;
@@ -2099,8 +2099,8 @@ function aiorank_aic_register_form( $optional = false ) {
 		<?php if ( $optional ) : ?>
 			<div class="aior-optin-row">
 				<div>
-					<h2>Is ChatGPT recommending you? Stay in the loop</h2>
-					<p class="lead">Save your email to keep your AIORank details for this site and hear about new AI crawlers. Optional — everything here works without it.</p>
+					<h2>Is ChatGPT recommending <?php echo esc_html( wp_strip_all_tags( get_bloginfo( 'name' ) ) ); ?>?</h2>
+					<p class="lead">Get your free AI visibility check by email: see whether ChatGPT, Gemini and Perplexity name your site, and what they say. Optional — everything here works without it.</p>
 				</div>
 			</div>
 		<?php else : ?>
@@ -2113,11 +2113,13 @@ function aiorank_aic_register_form( $optional = false ) {
 			<?php wp_nonce_field( 'aiorank_aic_register' ); ?>
 			<div class="aior-fields">
 				<label>Email <span class="req">*</span><input type="email" name="email" required value="<?php echo esc_attr( $user ? $user->user_email : '' ); ?>" /></label>
-				<label>Name<input type="text" name="name" value="<?php echo esc_attr( $user ? $user->display_name : '' ); ?>" /></label>
+				<?php if ( ! $optional ) : ?>
+					<label>Name<input type="text" name="name" value="<?php echo esc_attr( $user ? $user->display_name : '' ); ?>" /></label>
+				<?php endif; ?>
 			</div>
 			<label class="aior-check"><input type="checkbox" name="consent" value="1" /> <?php echo esc_html( AIORANK_AIC_CONSENT_TEXT ); ?></label>
-			<p class="aior-fine">We use your email for your AIORank plugin account and service messages. <a href="<?php echo esc_url( AIORANK_AIC_BASE . '/terms' ); ?>" target="_blank" rel="noopener">Terms</a> · <a href="<?php echo esc_url( AIORANK_AIC_BASE . '/privacy-policy' ); ?>" target="_blank" rel="noopener">Privacy Policy</a></p>
-			<button type="submit" class="aior-btn gold"><?php echo $optional ? 'Save my email' : 'Get started — free'; ?></button>
+			<p class="aior-fine">We use your email to send your free AI check, for your AIORank plugin account and for service messages. Nothing is sent until you click the button. <a href="<?php echo esc_url( AIORANK_AIC_BASE . '/terms' ); ?>" target="_blank" rel="noopener">Terms</a> · <a href="<?php echo esc_url( AIORANK_AIC_BASE . '/privacy-policy' ); ?>" target="_blank" rel="noopener">Privacy Policy</a></p>
+			<button type="submit" class="aior-btn gold"><?php echo $optional ? 'Email me my free AI check' : 'Get started — free'; ?></button>
 		</form>
 		<?php if ( $optional ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="aior-inline">

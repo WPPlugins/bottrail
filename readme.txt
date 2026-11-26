@@ -1,39 +1,39 @@
-=== BotTrail – llms.txt Generator & AI Crawler Tracker ===
+=== BotTrail – llms.txt, AI Crawler Tracker & AI Traffic ===
 Contributors: aiorank
 Tags: llms.txt, ai crawlers, block ai bots, gptbot, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.9.0
+Stable tag: 2.10.0
 Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Auto-updating llms.txt, AI crawler tracking, and one-click "block AI training, keep AI search" robots.txt. Free, no account.
+See which AI bots read your site, which AI answers send you visitors and sales, and fix what stops them. Free, no account.
 
 == Description ==
 
-AI assistants like ChatGPT, Gemini and Perplexity now answer the questions your customers used to search for. This plugin shows how AI sees your WordPress site.
+AI assistants like ChatGPT, Gemini and Perplexity now answer the questions your customers used to search for. BotTrail shows which AI bots read your site, which AI answers send you visitors and sales, and fixes what stops them — all in one free plugin, with your data kept in your own WordPress database.
 
 **Free, works straight away:**
 
-* **AI readiness score.** Open the plugin and get a score out of 100 straight away — no account, no waiting for data: whether AI crawlers can read the site, "Discourage search engines", llms.txt, XML sitemap, structured data, HTTPS, and how well your pages are written for AI to quote. Each check links to its fix.
-* **Which pages are ready for AI.** Every published post, page and product checked for what helps AI assistants quote it, weakest first, with how often AI crawlers read each one and how many visits it gets from AI answers.
+* **AI visitors.** Counts requests from AI crawlers (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, ChatGPT-User, Google-CloudVertexBot, Applebot and more — list version 2026-10-06) and visits that arrive from AI answers, by crawler, by page and by month, for 12 months — kept in your own WordPress database.
 * **AI share of your traffic.** Counts page visits without cookies and shows what share came from ChatGPT, Perplexity, Gemini, Copilot and Claude answers, which assistant sent them, and where they land. Works with page caches. Stores only the page, the day and the AI source — no IP address, nothing sent anywhere. Can be turned off.
 * **Revenue from AI (WooCommerce).** Orders and revenue from people who came from AI answers, by assistant, and what they bought — from WooCommerce's own order attribution.
-* **AI visitors.** Counts requests from AI crawlers (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, ChatGPT-User, Google-CloudVertexBot, Applebot and more — list version 2026-10-06) and visits that arrive from AI answers, by crawler, by page and by month, for 12 months — kept in your own WordPress database.
+* **Broken pages AI asks for.** Lists the addresses AI crawlers and visitors from AI answers request that don't exist — old URLs, or ones an AI assistant made up — with a one-click 301 redirect to the page that answers them.
 * **AI crawler access.** Reads your robots.txt and shows which AI crawlers are blocked, and the exact line that blocks them. One click allows the ones you choose (WordPress admin stays off-limits; undo any time). Warns when "Discourage search engines" is on.
 * **Block AI training, keep AI search.** One click keeps out the crawlers that collect content to train AI models (GPTBot, ClaudeBot, CCBot, Google-Extended, Applebot-Extended, Bytespider, Meta-ExternalAgent and more) while the AI search and answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot…) stay allowed, so assistants can still find, quote and link to you. Undo any time.
 * **Blocked-crawler alerts.** Checks your robots.txt daily and warns you — in WordPress, and by email if you want — when a security or SEO plugin or a site change starts blocking an AI crawler.
+* **AI readiness score.** Open the plugin and get a score out of 100 straight away — no account, no waiting for data: whether AI crawlers can read the site, "Discourage search engines", llms.txt, XML sitemap, structured data, HTTPS, and how well your pages are written for AI to quote. Each check links to its fix.
+* **Which pages are ready for AI.** Every published post, page and product checked for what helps AI assistants quote it, weakest first, with how often AI crawlers read each one and how many visits it gets from AI answers.
 * **AI score for every post.** Type the question buyers ask ChatGPT about a post and get a score out of 100 in the editor, with what to fix: a direct answer up top, the question in the title, a subheading and the URL, question headings, lists, FAQ, sources, image descriptions. An "AI score" column in the Posts, Pages and Products lists shows which pages need work. Works next to Yoast, Rank Math and other SEO plugins.
 * **FAQ block with FAQ schema.** Questions with short answers — the format AI answers quote most — plus FAQPage structured data. Leaves the schema to your SEO plugin's FAQ block if the page has one.
-* **Broken pages AI asks for.** Lists the addresses AI crawlers and visitors from AI answers request that don't exist — old URLs, or ones an AI assistant made up — with a one-click 301 redirect to the page that answers them.
 * **Instant indexing (IndexNow).** Optional: new and updated pages are sent to Bing — whose index ChatGPT search and Copilot answer from — and the other IndexNow engines within minutes.
 * **llms.txt generator.** Builds an llms.txt from your pages, posts and WooCommerce products, lets you edit it, serves it at /llms.txt and keeps it up to date every time you publish. Optional llms-full.txt with the full text of your pages. Shows which AI crawlers have actually fetched it, and when.
 * **Share your numbers.** One click turns the last 30 days' AI crawler visits into an image for LinkedIn or X.
 * **Dashboard widget** with this week's AI crawler visits, your AI readiness, and revenue from AI.
 
-Optionally, add your email to keep your AIORank details for the site and get tips and offers (an unticked box). Every feature works without it.
+Optionally, add your email to get a free AI visibility check for your site by email (whether ChatGPT, Gemini and Perplexity name it), plus tips and offers only if you tick that box. Every feature works without it.
 
 **With a free AIORank account (optional):**
 
@@ -44,7 +44,7 @@ Optionally, add your email to keep your AIORank details for the site and get tip
 
 This plugin connects to AIORank (https://www.aiorank.io), a service that measures how AI assistants talk about websites. It sends data only in these cases:
 
-* **When you enter your email** — to https://www.aiorank.io/api/wp/lead: the email, your name if given, the site's address and name, its timezone and language setting, the plugin and WordPress versions, and whether you ticked the box for tips and offers.
+* **When you enter your email** — to https://www.aiorank.io/api/wp/lead: the email, your name if given, the site's address and name, its timezone and language setting, the plugin and WordPress versions, and whether you ticked the box for tips and offers. AIORank then sends one email to that address with a link to your free AI visibility check.
 * **When you click Connect** — your browser opens https://www.aiorank.io/connect/wordpress (with the site's address and name, and which BotTrail button you clicked); after you sign in there, the plugin sends the one-time code it receives back to https://www.aiorank.io/api/wp/exchange to get its connection key.
 * **While connected** — the plugin reads your results from https://www.aiorank.io/api/wp/summary (at most every few hours, and when you open the BotTrail page).
 * **IndexNow, only if you turn on Instant indexing** — when you publish or update a post, page or product, its address (and the site's IndexNow key) is sent to https://api.indexnow.org/indexnow, which shares it with Microsoft Bing and the other search engines that take part in IndexNow. The key file is served by your site at /<key>.txt. Nothing else is sent. IndexNow terms (with its privacy section): https://www.indexnow.org/terms
@@ -86,6 +86,10 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.10.0 =
+* Optional email box: get a free AI visibility check for your site by email (whether ChatGPT, Gemini and Perplexity name it). Just your email, filled in for you; nothing is sent until you click.
+* Clearer description of what BotTrail does: which AI bots read your site, which AI answers send you visitors and sales, and how to fix what stops them.
 
 = 2.9.0 =
 * llms.txt keeps itself up to date: rebuilt a minute after you publish or update a page, post or product (on by default for sites that never edited their llms.txt by hand).
