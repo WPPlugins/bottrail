@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIORANK_AIC_VERSION', '2.10.0' );
+define( 'AIORANK_AIC_VERSION', '2.10.1' );
 // AI agent pattern version 2026-10-06.
 define( 'AIORANK_AIC_AGENTS', '~gptbot|oai-searchbot|chatgpt-user|claudebot|claude-searchbot|claude-user|perplexitybot|perplexity-user|google-cloudvertexbot|applebot|meta-externalagent|meta-webindexer|meta-externalfetcher|ccbot|bytespider|amazonbot|amzn-searchbot|amzn-user|duckassistbot|mistralai-user|mistralai-index|mistralai-training|aiorank-test~i' );
 define( 'AIORANK_AIC_REFERRERS', '~^https?:\/\/([a-z0-9-]+\.)*(chatgpt\.com|chat\.openai\.com|perplexity\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|claude\.ai)(\/|:|$)~i' );
@@ -2702,8 +2702,18 @@ function aiorank_aic_privacy_text() {
 add_action( 'admin_menu', 'aiorank_aic_menu' );
 function aiorank_aic_menu() {
 	add_menu_page( 'BotTrail', 'BotTrail', 'manage_options', AIORANK_AIC_PAGE, 'aiorank_aic_page', 'dashicons-chart-area', 81 );
-	// v1 linked to Settings → AIORank AI Crawlers; keep that address working.
-	add_options_page( 'BotTrail', 'BotTrail AI Crawlers', 'manage_options', 'bottrail', 'aiorank_aic_page' );
+	// v1 linked to Settings → AIORank AI Crawlers; keep that address working,
+	// but only as a redirect: it's hidden from the menu (it showed the plugin
+	// twice) and the page there loaded without the plugin's styles.
+	$old = add_options_page( 'BotTrail', 'BotTrail AI Crawlers', 'manage_options', 'bottrail', 'aiorank_aic_page' );
+	remove_submenu_page( 'options-general.php', 'bottrail' );
+	if ( $old ) {
+		add_action( 'load-' . $old, 'aiorank_aic_old_settings_redirect' );
+	}
+}
+function aiorank_aic_old_settings_redirect() {
+	wp_safe_redirect( aiorank_aic_admin_url() );
+	exit;
 }
 
 add_action( 'admin_init', 'aiorank_aic_register' );

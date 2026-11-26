@@ -4,7 +4,7 @@ Tags: llms.txt, ai crawlers, block ai bots, gptbot, ai seo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.10.0
+Stable tag: 2.10.1
 Donate link: https://www.aiorank.io/tip?from=bottrail
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -86,6 +86,9 @@ WooCommerce's order attribution (WooCommerce 8.5 or later, on by default): an or
 5. The dashboard widget.
 
 == Changelog ==
+
+= 2.10.1 =
+* BotTrail now appears once in the admin menu. The old Settings entry, which opened an unstyled copy, is gone; its address now opens the BotTrail page.
 
 = 2.10.0 =
 * Optional email box: get a free AI visibility check for your site by email (whether ChatGPT, Gemini and Perplexity name it). Just your email, filled in for you; nothing is sent until you click.
